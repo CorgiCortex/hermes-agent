@@ -60,6 +60,22 @@ class TestSetRuntime:
 
 class TestApply:
 
+    def test_enable_rejects_cli_with_startup_prefetch_bug(self):
+        import subprocess
+
+        cfg = {}
+        with patch(
+            "agent.transports.codex_app_server.subprocess.run",
+            return_value=subprocess.CompletedProcess(
+                ["codex", "--version"], 0, stdout="codex-cli 0.171.0", stderr=""
+            ),
+        ), patch("hermes_cli.codex_runtime_plugin_migration.migrate") as migrate:
+            status = crs.apply(cfg, "codex_app_server")
+        assert not status.success
+        assert "0.172.0" in status.message
+        assert crs.get_current_runtime(cfg) == "auto"
+        migrate.assert_not_called()
+
 
     def test_reapply_codex_app_server_runs_migration(self):
         """Re-applying codex_app_server when already enabled must still
@@ -82,7 +98,7 @@ class TestApply:
             persisted.update(c)
 
         with patch.object(crs, "check_codex_binary_ok",
-                          return_value=(True, "0.130.0")), \
+                          return_value=(True, "0.172.0")), \
              patch("hermes_cli.codex_runtime_plugin_migration.migrate") as mig:
             mig.return_value.migrated = ["filesystem", "hermes-tools"]
             mig.return_value.migrated_plugins = []
@@ -125,7 +141,7 @@ class TestApply:
         }
 
         with patch.object(crs, "check_codex_binary_ok",
-                          return_value=(True, "0.130.0")), \
+                          return_value=(True, "0.172.0")), \
              patch("hermes_cli.codex_runtime_plugin_migration.migrate") as mig:
             mig.return_value.migrated = ["filesystem", "hermes-tools"]
             mig.return_value.migrated_plugins = []
@@ -160,7 +176,7 @@ class TestApply:
         users can manually re-run migration later."""
         cfg = {"mcp_servers": {"x": {"command": "y"}}}
         with patch.object(crs, "check_codex_binary_ok",
-                          return_value=(True, "0.130.0")), \
+                          return_value=(True, "0.172.0")), \
              patch("hermes_cli.codex_runtime_plugin_migration.migrate",
                    side_effect=RuntimeError("disk full")):
             r = crs.apply(cfg, "codex_app_server")
