@@ -27,9 +27,9 @@ from typing import Any, Optional
 
 from tools.environments.local import hermes_subprocess_env
 
-# Default minimum codex version we test against. The PR sets this from the
-# `codex --version` parsed at install time; bumping is a one-line change here.
-MIN_CODEX_VERSION = (0, 125, 0)
+# Codex 0.172.0 fixes the remote plugin catalog startup prefetch regression.
+# Require it or newer without pinning a specific release or disabling plugins.
+MIN_CODEX_VERSION = (0, 172, 0)
 
 
 @dataclass
@@ -122,6 +122,12 @@ class CodexAppServerClient:
                     "sandbox_workspace_write.network_access=false",
                 ]
             )
+
+        # Check at launch as well as enable time: existing profiles and manual
+        # config can bypass the runtime-switch command.
+        ok, message = check_codex_binary(codex_bin, env=spawn_env)
+        if not ok:
+            raise RuntimeError(message)
 
         cmd = [codex_bin, "app-server"] + app_server_args
         # Codex emits tracing to stderr; default WARN keeps it quiet for users.
@@ -385,7 +391,10 @@ def parse_codex_version(output: str) -> Optional[tuple[int, int, int]]:
 
 
 def check_codex_binary(
-    codex_bin: str = "codex", min_version: tuple[int, int, int] = MIN_CODEX_VERSION
+    codex_bin: str = "codex",
+    min_version: tuple[int, int, int] = MIN_CODEX_VERSION,
+    *,
+    env: Optional[dict[str, str]] = None,
 ) -> tuple[bool, str]:
     """Verify codex CLI is installed and meets minimum version.
 
@@ -397,6 +406,7 @@ def check_codex_binary(
             text=True, encoding='utf-8', errors='replace',
             timeout=10,
             stdin=subprocess.DEVNULL,
+            env=env,
         )
     except FileNotFoundError:
         return False, (

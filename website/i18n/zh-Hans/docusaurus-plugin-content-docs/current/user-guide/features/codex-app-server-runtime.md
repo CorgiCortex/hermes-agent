@@ -133,8 +133,9 @@ Kanban 工具通过分发器设置的 `HERMES_KANBAN_TASK` 环境变量进行访
 1. **已安装 Codex CLI：**
    ```bash
    npm i -g @openai/codex
-   codex --version   # 0.130.0 或更新版本
+   codex --version   # 0.172.0 或更新版本
    ```
+   0.172.0 修复了远程插件目录启动预取问题；旧版本将被拒绝启动。
 2. **Codex OAuth 登录。** Codex 子进程读取 `~/.codex/auth.json`。有两种方式填充它：
    ```bash
    codex login                  # 将 token 写入 ~/.codex/auth.json

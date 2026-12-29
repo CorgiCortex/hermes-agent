@@ -152,8 +152,9 @@ uses:
 1. **Codex CLI installed:**
    ```bash
    npm i -g @openai/codex
-   codex --version   # 0.130.0 or newer
+   codex --version   # 0.172.0 or newer
    ```
+   Version 0.172.0 fixes the remote plugin catalog startup prefetch issue; older versions are rejected at launch.
 2. **Codex OAuth login.** The codex subprocess reads `~/.codex/auth.json`. Two ways to populate it:
    ```bash
    codex login                  # writes tokens to ~/.codex/auth.json

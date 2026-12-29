@@ -102,6 +102,46 @@ class TestCodexAppServerModule:
         assert ok is False
         assert "not found" in msg.lower() or "no such" in msg.lower()
 
+    def test_rejects_old_cli_before_starting_app_server(self, tmp_path) -> None:
+        """An already-enabled runtime must not spawn an affected Codex CLI."""
+        import os
+        import sys
+
+        if os.name == "nt":
+            pytest.skip("uses an executable Python script")
+        from agent.transports.codex_app_server import CodexAppServerClient
+
+        fake = tmp_path / "codex"
+        spawned = tmp_path / "app-server-started"
+        fake.write_text(
+            f"#!{sys.executable}\n"
+            "import sys\n"
+            "from pathlib import Path\n"
+            "if sys.argv[1:] == ['--version']:\n"
+            "    print('codex-cli 0.171.0')\n"
+            "else:\n"
+            f"    Path({str(spawned)!r}).touch()\n"
+        )
+        fake.chmod(0o755)
+
+        with pytest.raises(RuntimeError, match=r"0\.171\.0 is older than required 0\.172\.0"):
+            CodexAppServerClient(codex_bin=str(fake))
+        assert not spawned.exists()
+
+    @pytest.mark.parametrize("version", ["0.172.0", "0.178.0"])
+    def test_accepts_fixed_and_newer_cli(self, monkeypatch, version) -> None:
+        import subprocess
+        from agent.transports.codex_app_server import check_codex_binary
+
+        monkeypatch.setattr(
+            subprocess,
+            "run",
+            lambda *args, **kwargs: subprocess.CompletedProcess(
+                args, 0, stdout=f"codex-cli {version}", stderr=""
+            ),
+        )
+        assert check_codex_binary() == (True, version)
+
     def test_codex_error_class_is_runtimeerror(self) -> None:
         from agent.transports.codex_app_server import CodexAppServerError
 
@@ -155,6 +195,7 @@ class TestSpawnEnvIsolation:
             def kill(self):
                 pass
 
+        monkeypatch.setattr(cas, "check_codex_binary", lambda *args, **kwargs: (True, "0.172.0"))
         monkeypatch.setattr(subprocess, "Popen", FakePopen)
         monkeypatch.setenv("HOME", "/users/alice")
 
@@ -197,6 +238,7 @@ class TestSpawnEnvIsolation:
             def kill(self):
                 pass
 
+        monkeypatch.setattr(cas, "check_codex_binary", lambda *args, **kwargs: (True, "0.172.0"))
         monkeypatch.setattr(subprocess, "Popen", FakePopen)
         monkeypatch.setenv("HOME", "/users/alice")
 
@@ -242,6 +284,7 @@ class TestSpawnEnvIsolation:
             def kill(self):
                 pass
 
+        monkeypatch.setattr(cas, "check_codex_binary", lambda *args, **kwargs: (True, "0.172.0"))
         monkeypatch.setattr(subprocess, "Popen", FakePopen)
         monkeypatch.setenv("HOME", "/users/alice")
         monkeypatch.setenv("HERMES_HOME", "/users/alice/.hermes/profiles/backend-worker")
@@ -307,6 +350,7 @@ class TestSpawnEnvSecretStripping:
             def kill(self):
                 pass
 
+        monkeypatch.setattr(cas, "check_codex_binary", lambda *args, **kwargs: (True, "0.172.0"))
         monkeypatch.setattr(subprocess, "Popen", FakePopen)
         client = cas.CodexAppServerClient(codex_bin="codex")
         client._closed = True
